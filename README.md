@@ -27,7 +27,9 @@
 3. **先试一次。** 点右上角「模拟开屏」，不要碰「跳过」。若自动出现「已跳过模拟开屏」，说明轻跳在测试页生效。
 4. **勾选应用。** 点「选择应用」，按名称或包名搜索并勾选。返回首页确认「自动跳过已开启」，再从桌面启动所选应用。
 
-[查看图文步骤](docs/guide.md) · [开启服务遇到限制](docs/guide.md#开启无障碍服务) · [排查没有跳过的原因](docs/guide.md#最近检测)
+[图文教程](docs/guide.md) · [按手机品牌设置](docs/guide.md#按手机品牌设置) · [解限操作](docs/guide.md#解限操作) · [排查没有跳过的原因](docs/guide.md#最近检测)
+
+找不到无障碍入口？按机型查看[荣耀](docs/guide.md#荣耀)、[小米 / Redmi](docs/guide.md#小米)、[OPPO / 一加](docs/guide.md#oppo)、[真我](docs/guide.md#真我)、[vivo / iQOO](docs/guide.md#vivo)、[华为](docs/guide.md#华为)或[三星](docs/guide.md#三星)的步骤。
 
 ## 软件截图
 
