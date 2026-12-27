@@ -1,0 +1,12 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#F5F7F9</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#F5F7F9</item>
+        <item name="android:navigationBarColor">#F5F7F9</item>
+        <item name="android:colorAccent">#006B5C</item>
+    </style>
+    <string name="service_description">轻跳会读取所选应用启动时的界面控件，并尝试点击角落里的开屏广告跳过按钮。仅在本机处理，不截图、不联网、不保存界面内容。可能漏跳或误点，可随时关闭。</string>
+</resources>
