@@ -1,59 +1,109 @@
-# 轻跳 QuickSkip
+<p align="center">
+  <img src="docs/logo.svg" width="68" height="68" alt="轻跳应用图标">
+</p>
 
-轻跳是 Android 8.0 及以上的本地开屏广告助手。它尝试替你点击广告已有的跳过按钮，原应用和广告代码保持原样。
+<h1 align="center">轻跳 QuickSkip</h1>
 
-**[下载轻跳 v1.0 APK](https://github.com/OrbitLoom27/QuickSkip/releases/download/v1.0/QuickSkip-1.0.apk)** · [查看发布说明](https://github.com/OrbitLoom27/QuickSkip/releases/tag/v1.0)
+<p align="center">
+  <strong>安卓自动跳过开屏广告</strong><br>
+  你选择应用，轻跳在启动时帮你点「跳过」。
+</p>
 
-使用前需要手动开启无障碍服务。默认不处理任何第三方应用。已在 Android 15 模拟器中用独立测试应用验证，尚未在实体手机或商业应用中验证。
+<p align="center">
+  <a href="https://github.com/OrbitLoom27/QuickSkip/releases/download/v1.0/QuickSkip-1.0.apk"><strong>下载 APK · v1.0</strong></a>　·　
+  <a href="#使用教程">使用教程</a>　·　
+  <a href="#常见问题">常见问题</a>　·　
+  <a href="https://github.com/OrbitLoom27/QuickSkip/releases/latest">版本说明</a>
+</p>
 
-## 使用
+<p align="center">Android 8.0 及以上　·　无需 Root　·　离线运行　·　需手动开启无障碍服务</p>
 
-1. 安装 APK，打开轻跳，点「前往无障碍设置」，在已安装或已下载的服务中找到「轻跳」。理解授权范围后再手动开启。
-2. 回到轻跳，点「模拟开屏」。手不要碰右上角，看到「已跳过模拟开屏」即说明本页测试成功。
-3. 点「选择应用」，只勾选需要处理的应用。勾选即时保存，可按名字或包名搜索。初始列表全部关闭。
-4. 从桌面正常打开所选应用。取消勾选即可停用单个应用。要完全停用，在系统无障碍设置中关闭轻跳。
+## 软件截图
 
-无障碍服务具有读取界面和代表用户操作的能力。部分 Android 13 及以上系统会限制侧载应用启用此服务。请仅在信任来源并理解风险后，参考 [Android 关于受限制设置的说明](https://support.google.com/android/answer/12623953?hl=zh-Hans)。无需打开 USB 调试、Root 或关闭设备的全局安全保护。
+<p align="center">
+  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="31%" alt="轻跳首页显示服务未开启，点击前往无障碍设置"></a>
+  <a href="docs/screenshots/apps.png"><img src="docs/screenshots/apps.png" width="31%" alt="选择应用页支持按名称或包名搜索，图中勾选了开屏测试"></a>
+  <a href="docs/screenshots/demo.png"><img src="docs/screenshots/demo.png" width="31%" alt="模拟开屏页显示已跳过模拟开屏"></a>
+</p>
 
-## 工作范围
+<p align="center"><sub>首次打开　·　选择应用　·　模拟跳过成功</sub></p>
 
-- 仅通过系统查询带有桌面入口的应用，用于选择列表和识别启动页。包名选择保存在应用私有设置中。系统无障碍事件过滤范围为本应用和已勾选的可启动应用。
-- 收到匹配的桌面入口或开屏 Activity 窗口事件后，最多检查 5 秒。遇到点击、滚动或不匹配的窗口会停止。每次启动最多发出一次控件点击请求，短时间重复启动可能略过。
-- 查找可见的「跳过」「跳過」「Skip」控件，核对大小、位置、文案及上下文。只有「跳过」而无倒计时或广告字样时，还需要开屏类名或广告控件标识等线索。仅使用系统控件的 ACTION_CLICK。
-- 不申请联网、存储或悬浮窗权限，不使用截图、坐标手势或第三方 SDK，不持久化界面内容。服务声明中的 BIND_ACCESSIBILITY_SERVICE 用于限制只有系统可绑定服务。用户仍须亲自开启无障碍服务。
-- 严格匹配会漏过图片、自绘、无标签、无点击动作、延迟出现的按钮以及部分特殊启动流程。应用也可能忽略点击。开屏判断是启发式的，仍可能误点。请勿勾选银行、支付、密码管理等敏感应用。
+截图来自 Android 15 模拟器，点图可放大。图中的「开屏测试」是独立测试应用，无需安装。
 
-## 从源码构建
+## 使用教程
 
-在 Windows 上使用 PowerShell 7.4 或更新版本、JDK 17 或 21、Android SDK Platform 36 和 Build Tools 36.0.0。设置 JAVA_HOME 和 ANDROID_HOME 后，在本目录执行以下命令。
+1. **安装轻跳。** 在安卓手机上下载 [QuickSkip-1.0.apk](https://github.com/OrbitLoom27/QuickSkip/releases/download/v1.0/QuickSkip-1.0.apk)，打开安装包并按系统提示安装。如果从 [Releases](https://github.com/OrbitLoom27/QuickSkip/releases/latest) 下载，请在 **Assets** 里选 `.apk` 文件。
+2. **开启无障碍服务。** 打开轻跳，点「前往无障碍设置」。在「已下载的应用」或「已安装的服务」中找到「轻跳」，阅读系统提示后手动[开启轻跳服务](docs/screenshots/accessibility.png)。首次返回首页看到「等待选择应用」，说明服务已开启。
+3. **选择生效应用。** 点「选择应用」，按应用名或包名搜索，勾选后自动保存。点「完成」返回首页，确认显示[「自动跳过已开启」](docs/screenshots/enabled.png)。默认没有勾选任何应用。
+4. **试一次自动跳过。** 点首页右上角「模拟开屏」，保持不动。若 5 秒内出现「已跳过模拟开屏」，说明这个测试页可以自动跳过。手动点「跳过」也会出现相同提示。
+5. **照常打开应用。** 从桌面启动已勾选的应用。遇到开屏广告时，先别点按或滑动，给轻跳一点时间识别按钮。
+
+**暂停或关闭**　只想停用某个应用时，取消勾选即可。要完全关闭，点首页「管理无障碍服务」，在系统设置中关闭轻跳。
+
+> [!IMPORTANT]
+> 无障碍服务可以读取界面并代你点击。轻跳在本机处理控件信息，只保存所选应用的包名，不联网、不截图。识别可能出错，建议不要勾选银行、支付或密码管理应用。
+
+## 常见问题
+
+**系统提示「受限制的设置」，怎么办？**
+
+部分 Android 13 及以上设备对侧载应用有限制。请先确认安装包来源并了解授权风险，再查看 [Android 官方说明](https://support.google.com/android/answer/12623953?hl=zh-Hans)。使用轻跳无需开启 USB 调试。
+
+**模拟成功，为什么实际应用没跳过？**
+
+先确认首页显示「自动跳过已开启」，并核对勾选的应用。短时间重复打开或回到同一个窗口时，轻跳可能不会再次尝试。可以等 10 秒后，从桌面重新启动应用。
+
+轻跳只在识别到启动页后的 **5 秒内**，尝试点击 **一次** 屏幕角落里可识别的按钮。图片里的文字、自绘控件、页面中间的按钮或出现太晚的广告都可能跳不过。轻跳不会拦截广告请求，也不会修改其他应用。
+
+**哪些按钮会被点击？**
+
+轻跳会检查按钮位置、大小、文字和无障碍描述。对只有「跳过」或「Skip」的按钮，还需要开屏页面或广告控件标识等线索。遇到点击或滚动时会停止本轮检查。可查看[识别规则](src/cn/local/quickskip/Rules.java)和[无障碍服务实现](src/cn/local/quickskip/SkipService.java)。
+
+**想反馈漏跳或误点？**
+
+请在 [Issues](https://github.com/OrbitLoom27/QuickSkip/issues/new) 写明手机型号、Android 版本、应用名称和版本、按钮文字及位置，以及模拟开屏的结果。提交截图前请遮住账号、通知等个人信息。
+
+## 测试与构建
+
+v1.0 已通过 86 项规则检查，以及 APK v2 / v3 签名与对齐检查。以下场景来自 Android 15 模拟器和独立测试应用，尚未验证实体手机、厂商定制系统或商业应用。
+
+<details>
+<summary>查看模拟器实测结果和 APK 校验值</summary>
+
+| 测试场景 | 结果 |
+| --- | --- |
+| 未勾选应用，角落有倒计时按钮 | 未点击 |
+| 勾选后同一「跳过 5s」按钮 | 已点击 |
+| 「跳过广告」文字外层的小型可点击容器 | 已点击 |
+| 延迟 1.8 秒出现的「跳过广告」 | 已点击 |
+| 仅无障碍描述为 Skip Ad 的按钮 | 已点击 |
+| 「跳过登录」、无开屏线索的「跳过」、页面中间的「跳过广告」 | 均未点击 |
+| 启动 7 秒后才出现的「跳过广告」 | 未点击 |
+
+`QuickSkip-1.0.apk` 的 SHA-256
+
+```text
+13f092a4b8936ecda0e2a935eba00381df7f8bc6e367bc13f6296ac8f3e5a03b
+```
+
+</details>
+
+<details>
+<summary>在 Windows 上从源码构建并运行测试</summary>
+
+准备 PowerShell 7.4 或更新版本、JDK 17 或 21、Android SDK Platform 36 和 Build Tools 36.0.0。设置 `JAVA_HOME` 和 `ANDROID_HOME` 后，在仓库根目录执行以下命令。
 
 ```powershell
 .\build.ps1
 ```
 
-脚本在 build 中生成签名 APK。第一次构建会为当前 Windows 用户生成本地签名密钥，并使用 DPAPI 保护口令。妥善保管 build 下的密钥和凭据，勿随源码分发。自行构建会使用与分发版不同的签名，通常无法直接覆盖安装。
+脚本将签名 APK 写入 `build`。首次构建会为当前 Windows 用户生成本地签名密钥，并用 DPAPI 保护口令。请妥善保管密钥和凭据，勿随源码分发。自行构建使用的签名与发布版不同，通常无法直接覆盖安装。
 
-### 规则回归测试
+运行规则回归测试只需要 JDK。
 
 ```powershell
 & "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -d build\tests src\cn\local\quickskip\Rules.java tests\RulesTest.java
 & "$env:JAVA_HOME\bin\java.exe" -cp build\tests cn.local.quickskip.RulesTest
 ```
 
-## 1.0 版验证记录
-
-APK 的 SHA-256 为 `13F092A4B8936ECDA0E2A935EBA00381DF7F8BC6E367BC13F6296AC8F3E5A03B`。
-
-86 项纯 Java 规则检查、APK v2 / v3 签名及对齐检查通过。Android 15 AOSP 模拟器中安装后，在系统设置手动启用服务，内置演示成功。另用独立测试应用验证了以下场景。
-
-| 场景 | 观察结果 |
-| --- | --- |
-| 未勾选应用的角落倒计时按钮 | 未点击 |
-| 勾选后同一「跳过 5s」按钮 | 已点击 |
-| 「跳过广告」文字外层的小型可点击容器 | 已点击 |
-| 延迟 1.8 秒出现的「跳过广告」 | 已点击 |
-| 仅无障碍描述为 Skip Ad 的按钮 | 已点击 |
-| 「跳过登录」、无开屏证据的「跳过」、页面中间的「跳过广告」 | 均未点击 |
-| 启动 7 秒后才出现的「跳过广告」 | 未点击 |
-
-尚未验证实体手机、厂商定制系统或实际商业应用。测试结果不能保证覆盖所有广告。
+</details>
