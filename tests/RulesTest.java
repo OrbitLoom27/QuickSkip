@@ -43,6 +43,10 @@ public final class RulesTest {
 
     public static void main(String[] args) {
         labels(1, "跳过", "Skip");
+        labels(2, "跳过, 1", "跳 过，4 秒", "3，跳过广告");
+        labels(0, "跳过, 登录", "跳过，11秒", "跳过空白", "跳过片头", "跳过, 1, 立即安装");
+        check(false, "跳过 3", "", "demo:id/setting_skip_video_switch", MAIN, true);
+        check(false, "跳过 3", "", "demo:id/skip_intro", MAIN, true);
         labels(2, "跳过广告", "跳过 5s", "3 秒 | 跳过", "Skip ad",
                 "5s 跳过广告", "跳过(4)");
         for (int seconds = 1; seconds <= 10; seconds++) {
@@ -98,6 +102,10 @@ public final class RulesTest {
         String luna = "com.byted.pangle:id/tt_splash_skip_btn";
         String mint = "com.boohee.one:id/anythink_myoffer_splash_skip";
         known(true, Rules.LUNA, Rules.LUNA_AD, luna, null, null, true);
+        known(true, Rules.LUNA, Rules.LUNA_CONTAINER, luna, "", null, true);
+        known(false, Rules.QQ, Rules.LUNA_CONTAINER, luna, null, null, true);
+        known(false, Rules.LUNA, Rules.LUNA_CONTAINER, luna, "开通SVIP免广告", null, true);
+        known(false, Rules.QQ, Rules.QQ_START, luna, null, null, true);
         known(true, Rules.LUNA, Rules.LUNA_MAIN, luna, "3s", null, true);
         known(false, Rules.BOOHEE, Rules.LUNA_AD, luna, null, null, true);
         known(false, Rules.LUNA, Rules.LUNA_AD, luna, "", "立即下载", true);

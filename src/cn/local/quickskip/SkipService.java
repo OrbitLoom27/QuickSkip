@@ -5,6 +5,8 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.graphics.Rect;
+import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -24,8 +26,10 @@ public final class SkipService extends AccessibilityService
     private String active, screen, lastPackage;
     private int window, remaining;
     private long start, nextWalk, windowSince;
-    private boolean expanded, waitForMusicAd, sawMusicCandidate, musicBlocked;
-    private int scans;
+    private boolean expanded, waitForMusicAd, sawCandidate, blocked, learnPairOnly, layoutRequested, qqAd;
+    // API 37 constant, inlined so the same source still compiles against SDK 36.
+    private static final String LAYOUT_ACTIONS = "android.view.accessibility.extra.DATA_REQUEST_LAYOUT_BASED_ACTIONS_KEY";
+    private int scans, walks;
     static boolean connected;
     private static String result = "";
     private static long resultTime;
@@ -38,6 +42,7 @@ public final class SkipService extends AccessibilityService
     private void report(String pkg, String message) {
         String app;
         if (Rules.LUNA.equals(pkg)) app = "汽水音乐";
+        else if (Rules.QQ.equals(pkg)) app = "QQ音乐";
         else if (Rules.BOOHEE.equals(pkg)) app = "薄荷健康";
         else if (Rules.CHAOXING.equals(pkg)) app = "学习通";
         else return;
@@ -80,15 +85,28 @@ public final class SkipService extends AccessibilityService
         if (!packages.contains(pkg)) return;
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) waitForMusicAd = false;
-            if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
-                    && Rules.learnSplash(active, screen) && SystemClock.uptimeMillis() - start < 400
-                    && String.valueOf(e.getClassName()).endsWith(".ViewPager")) return;
             if (pkg.equals(active) && e.getWindowId() == window) {
+                if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
+                        && Rules.learnSplash(active, screen)
+                        && String.valueOf(e.getClassName()).endsWith(".ViewPager")) {
+                    long age = SystemClock.uptimeMillis() - start;
+                    if (age < 400) return;
+                    if (age < 1200) {
+                        AccessibilityNodeInfo source = e.getSource();
+                        try {
+                            if (sameWindow(source) && Rules.LEARN_PAGER.equals(source.getViewIdResourceName())) {
+                                learnPairOnly = true;
+                                return;
+                            }
+                        } finally { if (source != null) source.recycle(); }
+                    }
+                }
                 boolean carousel = Rules.LUNA.equals(active) && Rules.LUNA_MAIN.equals(screen)
                         && e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
                         && SystemClock.uptimeMillis() - start < 800
                         && String.valueOf(e.getClassName()).endsWith(".ViewPager");
-                if (Rules.LUNA.equals(active)) report(active, "检测遇到点击或滚动，已停止");
+                if (detailedScan())
+                    report(active, "检测遇到点击或滚动，已停止");
                 stop();
                 // Never resume on the scrolled page. Only its dedicated splash
                 // activity may continue, within the original five seconds.
@@ -100,6 +118,7 @@ public final class SkipService extends AccessibilityService
         boolean demo = pkg.equals(getPackageName()) && name.equals(DemoActivity.class.getName());
         boolean entry = demo || (!pkg.equals(getPackageName())
                 && (entries.contains(pkg + "/" + name) || Rules.splash(name) || Rules.musicEntry(pkg, name)));
+        if (Rules.QQ.equals(pkg)) entry = Rules.qqEntry(pkg, name);
         long now = SystemClock.uptimeMillis();
         if (!entry) {
             if (!pkg.equals(lastPackage)) report(pkg, "收到窗口事件，未识别到启动页");
@@ -109,9 +128,12 @@ public final class SkipService extends AccessibilityService
             return;
         }
         if (!demo && pkg.equals(lastPackage) && e.getWindowId() == window && name.equals(screen)) return;
+        // The container is not a launcher. Only follow it during an existing startup.
+        if (Rules.LUNA.equals(pkg) && Rules.LUNA_CONTAINER.equals(name)
+                && (!pkg.equals(lastPackage) || now - start >= 5000)) return;
         // A splash Activity can replace the launcher Activity. Keep the original deadline.
         if (pkg.equals(lastPackage) && now - start < 10000) {
-            boolean followAd = waitForMusicAd && Rules.LUNA.equals(pkg) && Rules.LUNA_AD.equals(name);
+            boolean followAd = waitForMusicAd && Rules.LUNA.equals(pkg) && Rules.musicAd(name);
             if ((active == null && !followAd) || now - start >= 5000) return;
         } else {
             start = now;
@@ -123,8 +145,8 @@ public final class SkipService extends AccessibilityService
         window = e.getWindowId();
         windowSince = now;
         nextWalk = now;
-        scans = 0;
-        sawMusicCandidate = musicBlocked = false;
+        scans = walks = 0;
+        sawCandidate = blocked = learnPairOnly = layoutRequested = false;
         report(pkg, "已识别启动页，未读到界面控件");
         handler.postDelayed(scan, 100);
     }
@@ -136,7 +158,7 @@ public final class SkipService extends AccessibilityService
         active = null;
     }
 
-    // Ask for intermediate layout nodes only after an ordinary Luna scan failed.
+    // Temporary extra layout nodes for a known startup window after a failed scan.
     private void includeLayoutViews(boolean enable) {
         if (expanded == enable) return;
         AccessibilityServiceInfo info = getServiceInfo();
@@ -151,6 +173,10 @@ public final class SkipService extends AccessibilityService
     private boolean sameWindow(AccessibilityNodeInfo n) {
         return n != null && active != null && n.getWindowId() == window
                 && active.equals(String.valueOf(n.getPackageName()));
+    }
+
+    private boolean detailedScan() {
+        return Rules.LUNA.equals(active) || Rules.learnSplash(active, screen) || Rules.qqEntry(active, screen);
     }
 
     private void inspect() {
@@ -179,13 +205,17 @@ public final class SkipService extends AccessibilityService
                             || viewport.width() > dm.widthPixels * 1.25f || viewport.height() > dm.heightPixels * 1.25f)
                         viewport.set(0, 0, dm.widthPixels, dm.heightPixels);
                     if (search(root)) { stop(); return; }
-                    if (Rules.LUNA.equals(active)) {
+                    if (detailedScan()) {
                         scans++;
-                        String page = Rules.LUNA_AD.equals(screen) ? "广告页" : "启动页";
-                        String reason = musicBlocked ? "按钮区域含其他操作，未点击" :
-                                sawMusicCandidate ? "找到疑似按钮，未确认安全点击区域" : "未读到跳过文字或控件标识";
+                        String page = Rules.musicAd(screen) ? "广告页" : "启动页";
+                        String reason = blocked ? "按钮区域不明确或含其他操作，未点击" :
+                                sawCandidate ? "找到疑似按钮，未确认安全点击区域" : "未读到跳过文字或控件标识";
                         report(active, page + "检查 " + scans + " 次，" + reason);
-                        includeLayoutViews(true);
+                        if (!expanded) {
+                            includeLayoutViews(true);
+                            if (expanded && Build.VERSION.SDK_INT >= 33) clearCachedSubtree(root);
+                            nextWalk = SystemClock.uptimeMillis();
+                        }
                     } else report(active, "未找到符合条件的跳过按钮");
                 }
             } finally {
@@ -196,6 +226,14 @@ public final class SkipService extends AccessibilityService
     }
 
     private boolean search(AccessibilityNodeInfo root) {
+        if (!Rules.safeScreen(screen)) return false;
+        // Plain QQ Music "skip" requires a separate, visible ad marker in this same scan.
+        qqAd = false;
+        long before = SystemClock.uptimeMillis();
+        if (Rules.qqEntry(active, screen) && before >= nextWalk) {
+            remaining = 64;
+            qqAd = walk(root, 0, before + 30, true);
+        }
         for (String token : new String[]{"跳过", "跳過", "skip"}) {
             if (clickFirst(root.findAccessibilityNodeInfosByText(token))) return true;
         }
@@ -205,10 +243,12 @@ public final class SkipService extends AccessibilityService
         }
         // Some ad SDKs expose a view ID but don't index it for direct lookup.
         long now = SystemClock.uptimeMillis();
-        if ((ids.length == 0 && !Rules.LUNA.equals(active)) || now < nextWalk) return false;
+        if (now < nextWalk) return false;
         nextWalk = now + 850;
-        remaining = 96;
-        return walk(root, 0, now + 60);
+        boolean targeted = ids.length != 0 || detailedScan();
+        remaining = targeted ? 96 : 64;
+        walks++;
+        return walk(root, 0, now + (targeted ? 60 : 30), false);
     }
 
     private boolean clickFirst(List<AccessibilityNodeInfo> nodes) {
@@ -220,22 +260,38 @@ public final class SkipService extends AccessibilityService
         }
     }
 
-    private boolean walk(AccessibilityNodeInfo node, int depth, long until) {
+    private boolean qqMarker(AccessibilityNodeInfo node) {
+        if (!node.isVisibleToUser() || node.isEditable() || node.isPassword()) return false;
+        String text = Rules.clean(node.getText()), desc = Rules.clean(node.getContentDescription());
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        if (r.width() <= 0 || r.height() <= 0 || r.right > viewport.right || r.bottom > viewport.bottom
+                || r.left < viewport.left + viewport.width() * .55f || r.top < viewport.top) return false;
+        if (r.bottom <= viewport.top + viewport.height() * .23f)
+            return text.equals("互动广告") || desc.equals("互动广告") || text.equals("广告") || desc.equals("广告");
+        return r.top >= viewport.top + viewport.height() * .77f && (text.equals("运营推广") || desc.equals("运营推广"));
+    }
+
+    private boolean walk(AccessibilityNodeInfo node, int depth, long until, boolean markerOnly) {
         if (depth >= 18 || !sameWindow(node)) return false;
-        boolean candidate = Rules.knownId(active, screen, node.getViewIdResourceName());
-        if (!candidate && Rules.LUNA.equals(active) && usable(node) && expectedCorner(node)) {
+        if (markerOnly && qqMarker(node)) return true;
+        boolean candidate = !markerOnly && Rules.knownId(active, screen, node.getViewIdResourceName());
+        if (!markerOnly && !candidate && usable(node) && (!detailedScan() || expectedCorner(node))) {
             // An embedded view may not be returned by the platform's text search.
-            int text = Rules.musicPart(node.getText()), desc = Rules.musicPart(node.getContentDescription());
+            int text = Rules.buttonPart(node.getText(), false), desc = Rules.buttonPart(node.getContentDescription(), false);
             candidate = text == Rules.SKIP_WORD || text == Rules.CONFIRMED
                     || desc == Rules.SKIP_WORD || desc == Rules.CONFIRMED;
         }
         if (candidate && tryClick(node)) return true;
-        for (int i = node.getChildCount() - 1; i >= 0; --i) {
+        // Avoid exhausting the same 96-node budget on a large feed in every pass.
+        boolean forward = walks % 2 == 0;
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
             if (--remaining < 0 || SystemClock.uptimeMillis() >= until) return false;
-            AccessibilityNodeInfo child = node.getChild(i);
+            AccessibilityNodeInfo child = node.getChild(forward ? i : count - 1 - i);
             if (child == null) continue;
             try {
-                if (walk(child, depth + 1, until)) return true;
+                if (walk(child, depth + 1, until, markerOnly)) return true;
             } finally { child.recycle(); }
         }
         return false;
@@ -279,9 +335,12 @@ public final class SkipService extends AccessibilityService
     }
 
     private boolean tryClick(AccessibilityNodeInfo node) {
-        if (Rules.LUNA.equals(active)) sawMusicCandidate = true;
+        sawCandidate = true;
         if (!node.refresh() || !usable(node)) return false;
-        if (Rules.LUNA.equals(active) && expectedCorner(node)) return tryMusicButton(node, 0);
+        boolean dedicated = detailedScan();
+        if (dedicated && expectedCorner(node)) return tryCornerButton(node, 0);
+        if (!dedicated && !Rules.BOOHEE.equals(active)) return tryCornerButton(node, 0);
+        if (learnPairOnly || Rules.QQ.equals(active)) return false;
         // Validate the leaf and its clickable parent together, even when only the
         // parent's accessibility description was returned by the text search.
         if (node.getChildCount() != 0) {
@@ -295,39 +354,74 @@ public final class SkipService extends AccessibilityService
         return tryLeaf(node);
     }
 
-    private boolean tryMusicButton(AccessibilityNodeInfo node, int level) {
+    private boolean learnPair(AccessibilityNodeInfo button) {
+        if (!Rules.LEARN_AREA.equals(button.getViewIdResourceName()) || button.getChildCount() != 1) return false;
+        AccessibilityNodeInfo child = button.getChild(0);
+        if (child == null) return false;
+        try {
+            return Rules.LEARN_LABEL.equals(child.getViewIdResourceName()) && usable(child)
+                    && expectedCorner(child) && !child.isClickable() && child.getChildCount() == 0;
+        } finally { child.recycle(); }
+    }
+
+    private boolean tryCornerButton(AccessibilityNodeInfo node, int level) {
+        // Ask only once for an ambiguous action, never for every scanned node.
+        if (Build.VERSION.SDK_INT >= 37 && !layoutRequested
+                && node.isClickable() != node.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                && node.getAvailableExtraData().contains(LAYOUT_ACTIONS)) {
+            layoutRequested = true;
+            if (!node.refreshWithExtraData(LAYOUT_ACTIONS, new Bundle())
+                    || !usable(node) || (detailedScan() && !expectedCorner(node))) return false;
+        }
         if (node.isClickable()) {
-            int evidence = musicContents(node, 0);
-            if (evidence < 0) { musicBlocked = true; return false; }
-            if (evidence == Rules.CONFIRMED || (evidence == Rules.SKIP_WORD
-                    && (Rules.LUNA_AD.equals(screen) || Rules.splash(screen)))) return click(node);
+            if (learnPairOnly && !learnPair(node)) return false;
+            Rect target = new Rect();
+            node.getBoundsInScreen(target);
+            int evidence = buttonContents(node, 0, target);
+            if (evidence < 0) { blocked = true; return false; }
+            if (evidence == Rules.CONFIRMED) return click(node);
+            if (evidence == Rules.SKIP_WORD) {
+                boolean ad = Rules.QQ.equals(active) ? qqAd : Rules.splash(screen)
+                        || (Rules.LUNA.equals(active) && Rules.musicAd(screen))
+                        || Rules.adId(String.valueOf(node.getViewIdResourceName()));
+                if (ad) return click(node);
+            }
             return false;
         }
         if (level >= 2) return false;
         AccessibilityNodeInfo parent = node.getParent();
         if (parent == null) return false;
         try {
-            return parent.refresh() && usable(parent) && expectedCorner(parent)
-                    && tryMusicButton(parent, level + 1);
+            return parent.refresh() && usable(parent) && (!detailedScan() || expectedCorner(parent))
+                    && tryCornerButton(parent, level + 1);
         } finally { parent.recycle(); }
     }
 
     // Only the small clickable subtree is eligible. Do not click a row that
     // combines a membership offer and the skip label, even if its ID looks right.
-    private int musicContents(AccessibilityNodeInfo node, int depth) {
+    private int buttonContents(AccessibilityNodeInfo node, int depth, Rect target) {
         if (depth > 2 || node.getChildCount() > 3 || (depth > 0 && node.isClickable())
                 || !usable(node)) return -1;
+        if (depth > 0) {
+            Rect child = new Rect();
+            node.getBoundsInScreen(child);
+            int x = (child.left + child.right) / 2, y = (child.top + child.bottom) / 2;
+            if (x < target.left || x >= target.right || y < target.top || y >= target.bottom) return -1;
+        }
         String id = String.valueOf(node.getViewIdResourceName());
-        if (!Rules.musicIdAllowed(id)) return -1;
-        int parts = Rules.musicPart(node.getText()) | Rules.musicPart(node.getContentDescription());
+        if (!Rules.buttonIdAllowed(id)) return -1;
+        boolean allowNumber = detailedScan() || Rules.splash(screen) || Rules.adId(id);
+        int parts = Rules.buttonPart(node.getText(), allowNumber)
+                | Rules.buttonPart(node.getContentDescription(), allowNumber);
         if (parts < 0) return -1;
-        if (depth == 0 && Rules.knownId(active, screen, id)) parts |= Rules.CONFIRMED;
-        if (parts == Rules.SKIP_WORD && Rules.accept(Rules.clean(node.getText()),
-                Rules.clean(node.getContentDescription()), id, screen, true)) parts = Rules.CONFIRMED;
+        if (depth == 0 && Rules.knownId(active, screen, id)
+                && (Rules.LUNA.equals(active) || node.getChildCount() == 0 || learnPair(node)))
+            parts |= Rules.CONFIRMED;
+        if (parts == Rules.SKIP_WORD && !Rules.QQ.equals(active) && Rules.adId(id)) parts = Rules.CONFIRMED;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo child = node.getChild(i);
             if (child == null) return -1;
-            try { parts |= musicContents(child, depth + 1); }
+            try { parts |= buttonContents(child, depth + 1, target); }
             finally { child.recycle(); }
             if (parts < 0) return -1;
         }

@@ -7,12 +7,16 @@ final class Rules {
     static final String LUNA = "com.luna.music";
     static final String LUNA_MAIN = "com.luna.biz.main.main.MainActivity";
     static final String LUNA_AD = "com.luna.biz.ad.AdActivity";
+    static final String LUNA_CONTAINER = "com.luna.biz.ad.view.container.AdActivity";
+    static final String QQ = "com.tencent.qqmusic";
+    static final String QQ_START = "com.tencent.qqmusic.activity.AppStarterActivity";
     static final String BOOHEE = "com.boohee.one";
     static final String BOOHEE_SPLASH = "com.boohee.one.app.home.ui.activity.SplashActivity";
     static final String CHAOXING = "com.chaoxing.mobile";
     static final String LEARN_SPLASH = "com.chaoxing.mobile.activity.SplashActivity";
     static final String LEARN_AREA = "com.chaoxing.mobile:id/jump_view";
     static final String LEARN_LABEL = "com.chaoxing.mobile:id/btn_jump";
+    static final String LEARN_PAGER = "com.chaoxing.mobile:id/vp_promotion";
     private static final String[] LUNA_IDS = {
             "com.byted.pangle:id/tt_splash_skip_btn", "com.byted.pangle.m:id/tt_splash_skip_btn",
             "com.luna.music:id/tt_splash_skip_btn"};
@@ -24,30 +28,38 @@ final class Rules {
     private static final String COUNT = "(?:" + TIME + "|\\(" + TIME + "\\))";
     private static final Pattern SECONDS = Pattern.compile(COUNT);
     private static final Pattern TIMED = Pattern.compile(
-            SKIP + "[|·-]?" + COUNT + "|" + COUNT + "[|·-]?" + SKIP);
+            SKIP + "[|·,，-]?" + COUNT + "|" + COUNT + "[|·,，-]?" + SKIP);
     private static final Pattern SPACE = Pattern.compile("[\\s\\p{Z}]+");
     private static final Pattern UNSAFE = Pattern.compile(
-            "login|signin|signup|register|verify|payment|paywall|checkout|purchase|password|consent|tutorial|onboard|permission|install|reward|guide|privacy|(?:^|[_.])(?:auth|pay|security)(?:[_.]|activity|$)");
+            "login|signin|signup|register|verify|payment|paywall|checkout|purchase|password|consent|tutorial|onboard|permission|install|reward|guide|privacy|setting|skip_video|skip_intro|skip_silence|(?:^|[_.])(?:auth|pay|security)(?:[_.]|activity|$)");
     private static final Pattern AD_ID = Pattern.compile(
-            "splash|(?:^|_)(?:skip_?ad|ad_?(?:btn_)?skip)(?:_|$)");
-    private static final Pattern LUNA_MARKS = Pattern.compile("[\\u200b-\\u200f\\u2060\\ufeff\\ufffc]");
-    private static final Pattern LUNA_BLOCKED = Pattern.compile(
+            "splash|^ad_dcloud_main_skip$|(?:^|_)(?:skip_?ad|ad_?(?:btn_)?skip)(?:_|$)");
+    private static final Pattern INVISIBLE_MARKS = Pattern.compile("[\\u200b-\\u200f\\u2060\\ufeff\\ufffc]");
+    private static final Pattern BLOCKED_ACTION = Pattern.compile(
             "vip|subscribe|member|purchase|buy|download|recharge|upgrade|open_app|landing");
     static final int SKIP_WORD = 1, TIMER = 2, CONFIRMED = SKIP_WORD | TIMER;
 
     // Every visible part of a compact button must agree. Reject unrelated text
     // rather than matching a substring inside a membership or install prompt.
-    static int musicPart(CharSequence raw) {
-        String s = LUNA_MARKS.matcher(clean(raw)).replaceAll("");
+    static int buttonPart(CharSequence raw, boolean allowNumber) {
+        String s = INVISIBLE_MARKS.matcher(clean(raw)).replaceAll("");
         if (s.isEmpty() || s.equals("|") || s.equals("·")) return 0;
         int type = label(s);
         if (type == 2) return CONFIRMED;
         if (type == 1) return SKIP_WORD;
-        return seconds(s) ? TIMER : -1;
+        if (!seconds(s)) return -1;
+        // On ordinary launchers a bare number may be a tutorial step.
+        return allowNumber || s.contains("秒") || s.contains("s") ? TIMER : 0;
     }
 
-    static boolean musicIdAllowed(String id) {
-        return safeId(id) && !LUNA_BLOCKED.matcher(id.toLowerCase(Locale.ROOT)).find();
+    static boolean buttonIdAllowed(String id) {
+        String name = id.substring(id.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+        return safeId(name) && !BLOCKED_ACTION.matcher(name).find();
+    }
+
+    static boolean adId(String id) {
+        String name = id.substring(id.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+        return AD_ID.matcher(name).find();
     }
 
     static String clean(CharSequence value) {
@@ -71,7 +83,19 @@ final class Rules {
     }
 
     static boolean musicEntry(String pkg, String screen) {
-        return LUNA.equals(pkg) && (LUNA_MAIN.equals(screen) || LUNA_AD.equals(screen));
+        return LUNA.equals(pkg) && (LUNA_MAIN.equals(screen) || musicAd(screen));
+    }
+
+    static boolean musicAd(String screen) {
+        return LUNA_AD.equals(screen) || LUNA_CONTAINER.equals(screen);
+    }
+
+    static boolean qqEntry(String pkg, String screen) {
+        return QQ.equals(pkg) && QQ_START.equals(screen);
+    }
+
+    static boolean safeScreen(String screen) {
+        return !UNSAFE.matcher(screen.toLowerCase(Locale.ROOT)).find();
     }
 
     static String[] skipIds(String pkg, String screen) {
@@ -106,7 +130,7 @@ final class Rules {
     }
 
     static boolean adPageLabel(String pkg, String screen, String id, String text, String desc, boolean topRight) {
-        if (!topRight || !safeId(id) || !(LUNA.equals(pkg) && LUNA_AD.equals(screen)
+        if (!topRight || !safeId(id) || !(LUNA.equals(pkg) && musicAd(screen)
                 || BOOHEE.equals(pkg) && BOOHEE_SPLASH.equals(screen))) return false;
         // Some versions put the seconds in the accessibility description.
         return label(text) > 0 && (clean(desc).isEmpty() || seconds(desc) || label(desc) > 0)
@@ -122,8 +146,8 @@ final class Rules {
         int a = label(text), b = label(desc);
         if (a + b == 0 || (a == 0 && !clean(text).isEmpty()) || (b == 0 && !clean(desc).isEmpty())) return false;
         String resource = id.substring(id.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
-        if (!safeId(resource) || UNSAFE.matcher(screen.toLowerCase(Locale.ROOT)).find()) return false;
-        return adjacentTimer || Math.max(a, b) == 2 || splash(screen) || AD_ID.matcher(resource).find();
+        if (!safeId(resource) || !safeScreen(screen)) return false;
+        return adjacentTimer || Math.max(a, b) == 2 || splash(screen) || adId(resource);
     }
 
     static boolean corner(int x, int y, int width, int height, int sw, int sh, float density) {

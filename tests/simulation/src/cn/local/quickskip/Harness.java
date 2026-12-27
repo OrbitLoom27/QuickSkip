@@ -13,10 +13,12 @@ public final class Harness {
     static final String TEST = "cn.local.skipfixture", MAIN = TEST + ".MainActivity",
             LUNA = "com.luna.music", L_MAIN = "com.luna.biz.main.main.MainActivity",
             L_AD = "com.luna.biz.ad.AdActivity",
+            L_CONTAINER = "com.luna.biz.ad.view.container.AdActivity",
             BOOHEE = "com.boohee.one", B_MAIN = BOOHEE + ".MainActivity",
             B_SPLASH = "com.boohee.one.app.home.ui.activity.SplashActivity",
             L_ID = "com.byted.pangle:id/tt_splash_skip_btn",
             CX = "com.chaoxing.mobile", CX_SPLASH = CX + ".activity.SplashActivity",
+            QQ = "com.tencent.qqmusic", Q_START = QQ + ".activity.AppStarterActivity",
             UNKNOWN = "not.selected";
     private final SkipService service = new SkipService();
     private static int passed, failed;
@@ -165,6 +167,92 @@ public final class Harness {
     }
     public static void main(String[] args) {
         check("standard countdown", h -> h.ordinary("跳过 5s", true));
+        // Synthetic launcher trees based on public layouts, not device tests.
+        check("Generic Taobao separate countdown", h -> {
+            h.expected = node(TEST, 1, null, true).box(783, 121, 989, 184);
+            h.expected.id = TEST + ":id/close";
+            h.expected.add(node(TEST, 1, "跳过广告", false).box(794, 128, 944, 177))
+                    .add(node(TEST, 1, "3", false).box(947, 128, 981, 177));
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic Amap timer before skip without IDs", h -> {
+            h.expected = node(TEST, 1, null, true)
+                    .add(node(TEST, 1, "2", false).box(766, 146, 804, 225))
+                    .add(node(TEST, 1, "跳过广告", false).box(812, 146, 1020, 225));
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic SF Express nested comma description", h -> {
+            h.expected = node(TEST, 1, null, true);
+            h.expected.id = "AdViewSkipBtn";
+            h.expected.desc = "跳过, 1";
+            h.expected.add(node(TEST, 1, null, false)
+                    .add(node(TEST, 1, "跳过", false).box(780, 148, 900, 225))
+                    .add(node(TEST, 1, "1", false).box(915, 148, 985, 225)));
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic Bilibili bottom right countdown", h -> {
+            h.expected = node(TEST, 1, "跳过 3", true).box(798, 2143, 1044, 2274);
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic NetEase unindexed countdown", h -> {
+            h.expected = node(TEST, 1, "跳过 5", true).box(844, 138, 1036, 243);
+            h.expected.textIndexed = false;
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic spaced label and fullwidth comma", h -> h.ordinary("跳 过，4 秒", true));
+        check("Generic Xianyu nonclickable row on large ad", h -> {
+            AccessibilityNodeInfo ad = node(TEST, 1, null, true).box(0, 0, 1080, 2400);
+            ad.add(node(TEST, 1, null, false)
+                    .add(node(TEST, 1, "跳过", false).box(780, 148, 900, 225))
+                    .add(node(TEST, 1, "4", false).box(915, 148, 985, 225)));
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(ad));
+        });
+        check("Generic shared promotion target", h -> {
+            AccessibilityNodeInfo row = node(TEST, 1, null, true)
+                    .add(node(TEST, 1, "跳过广告", false).box(766, 146, 905, 225))
+                    .add(node(TEST, 1, "立即领取", false).box(910, 146, 1020, 225));
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(row));
+        });
+        for (String id : new String[]{"payment_confirm", "setting_skip_video_switch", "tutorial_next"}) {
+            check("Generic reject conflicting ID " + id, h -> {
+                AccessibilityNodeInfo button = node(TEST, 1, "跳过 3", true);
+                button.id = TEST + ":id/" + id;
+                h.open(TEST, MAIN, 1, root(TEST, 1).add(button));
+            });
+        }
+        check("Generic podcast silence setting", h -> h.ordinary("跳过空白", false));
+        check("Generic bare spaced skip without ad evidence", h -> h.ordinary("跳 过", false));
+        check("Generic ad-specific parent of plain skip", h -> {
+            h.expected = node(TEST, 1, null, true).add(node(TEST, 1, "跳过", false));
+            h.expected.id = TEST + ":id/skip_ad";
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic package name alone is not a VIP action", h -> {
+            h.expected = node(TEST, 1, "跳过广告", true);
+            h.expected.id = "com.vipshop.example:id/splash_skip";
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic membership ID still blocked", h -> {
+            AccessibilityNodeInfo target = node(TEST, 1, "跳过广告", true);
+            target.id = TEST + ":id/open_svip";
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(target));
+        });
+        check("Generic bare step number does not turn skip into an ad", h -> {
+            AccessibilityNodeInfo row = node(TEST, 1, null, true).add(node(TEST, 1, "跳过", false))
+                    .add(node(TEST, 1, "4", false).box(920, 146, 1000, 228));
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(row));
+        });
+        check("Generic spaced ad skip with exact resource id", h -> {
+            h.expected = node(TEST, 1, "跳 过", true);
+            h.expected.id = TEST + ":id/ad_dcloud_main_skip";
+            h.expected.textIndexed = false;
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
+        });
+        check("Generic unrelated counter elsewhere on screen", h -> {
+            AccessibilityNodeInfo row = node(TEST, 1, null, true).add(node(TEST, 1, "跳过", false))
+                    .add(node(TEST, 1, "4s", false).box(40, 180, 140, 234));
+            h.open(TEST, MAIN, 1, root(TEST, 1).add(row));
+        });
         check("compact parent", h -> {
             h.expected = node(TEST, 1, null, true).add(node(TEST, 1, "跳过广告", false));
             h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected));
@@ -176,6 +264,80 @@ public final class Harness {
         });
         check("Luna Main to AdActivity, labeled Pangle button", h -> h.luna("跳过", true));
         check("Luna Main to AdActivity, unlabeled Pangle button", h -> h.luna(null, true));
+        check("Luna Main missed then container ad with adjacent membership", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            Handler.advance(540);
+            if (!SkipService.recentCheck().contains("未读到跳过文字或控件标识"))
+                throw new AssertionError("missing initial scan result");
+            AccessibilityNodeInfo vip = node(LUNA, 2, "开通SVIP免广告", true).box(383, 194, 798, 275);
+            h.expected = node(LUNA, 2, "跳过 4", true).box(822, 195, 1008, 273);
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2).add(vip).add(h.expected));
+        });
+        check("Luna container replaces main in same window", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            Handler.advance(440);
+            h.expected = node(LUNA, 1, "跳过", true);
+            h.open(LUNA, L_CONTAINER, 1, root(LUNA, 1).add(h.expected));
+        });
+        check("Luna early carousel to container ad", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            Handler.advance(200);
+            h.event(TYPE_VIEW_SCROLLED, LUNA, "androidx.viewpager.widget.ViewPager", 1, null);
+            h.expected = lunaGroup(true, "4秒");
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2).add(h.expected));
+        });
+        check("Luna container: exact unindexed id", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            h.expected = node(LUNA, 2, null, true);
+            h.expected.id = L_ID;
+            h.expected.indexed = false;
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2).add(h.expected));
+        });
+        check("Luna container: missing button reports ad, not stale main", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            Handler.advance(250);
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2));
+            Handler.advance(220);
+            if (!SkipService.recentCheck().contains("广告页检查"))
+                throw new AssertionError("stale status after transition");
+        });
+        check("Luna container mixed VIP and skip", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2).add(lunaGroup(false, "开通SVIP免广告")));
+        });
+        check("Luna container must not retry after a click", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            Handler.advance(160);
+            h.event(TYPE_VIEW_CLICKED, LUNA, "android.widget.Button", 1, null);
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2).add(node(LUNA, 2, "跳过 4", true)));
+        });
+        check("Luna container keeps original five seconds", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            Handler.advance(4950);
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2).add(node(LUNA, 2, "跳过 4", true)));
+        });
+        check("Luna container alone outside startup ignored", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            Handler.advance(16000);
+            h.open(LUNA, L_CONTAINER, 2, root(LUNA, 2).add(node(LUNA, 2, "跳过 4", true)));
+        });
+        check("Luna container lookalike ignored", h -> {
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1));
+            h.open(LUNA, L_CONTAINER + "Reward", 2, root(LUNA, 2).add(node(LUNA, 2, "跳过 4", true)));
+        });
+        check("Luna container name in other package ignored", h -> {
+            h.open(TEST, MAIN, 1, root(TEST, 1));
+            h.open(TEST, L_CONTAINER, 2, root(TEST, 2).add(node(TEST, 2, "跳过 4", true)));
+        });
+        check("Luna unindexed first button before a large feed", h -> {
+            AccessibilityNodeInfo feed = root(LUNA, 1);
+            for (int i = 0; i < 110; ++i) feed.add(node(LUNA, 1, "内容", false));
+            h.expected = node(LUNA, 1, "跳过 4", true);
+            h.expected.textIndexed = false;
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1).add(h.expected).add(feed));
+            Handler.advance(600);
+            if (attempts.size() != 1) throw new AssertionError("button never reached after expansion");
+        });
         check("Luna Pangle with contradictory text", h -> h.luna("确认支付", false));
         check("Luna plain skip in top-right of AdActivity", h -> {
             h.expected = node(LUNA, 2, "跳过", true);
@@ -415,6 +577,160 @@ public final class Harness {
             h.open(TEST, MAIN, 1, root(TEST, 1).add(h.expected)
                     .add(node(TEST, 1, "跳过 3s", true).box(60, 140, 300, 270)));
         });
+        // Public historical layouts 17056504 and 17068758, reconstructed with test nodes.
+        check("QQ Music plain skip next to interactive ad marker", h -> {
+            AccessibilityNodeInfo badge = node(QQ, 1, "互动广告", false).box(771, 149, 871, 184);
+            h.expected = node(QQ, 1, "跳过", true).box(901, 132, 1039, 198);
+            h.open(QQ, Q_START, 1, root(QQ, 1).add(root(QQ, 1).add(badge)).add(h.expected));
+            Handler.advance(650);
+            if (!SkipService.recentCheck().startsWith("QQ音乐 · 已发送点击请求"))
+                throw new AssertionError("no app-specific feedback");
+        });
+        check("QQ Music unindexed skip in clickable parent and promotion badge", h -> {
+            AccessibilityNodeInfo page = root(QQ, 1).box(0, 0, 1080, 2340);
+            AccessibilityNodeInfo label = node(QQ, 1, "跳过", false).box(938, 117, 1008, 186);
+            label.desc = "跳过";
+            label.textIndexed = false;
+            h.expected = node(QQ, 1, null, true).box(909, 117, 1037, 186).add(label);
+            AccessibilityNodeInfo badge = node(QQ, 1, "运营推广", false).box(854, 2239, 1022, 2291);
+            badge.textIndexed = false;
+            page.add(h.expected).add(node(QQ, 1, "点击查看详情", true).box(355, 1985, 667, 2057)).add(badge);
+            h.open(QQ, Q_START, 1, page);
+        });
+        check("QQ Music no plain skip on instructions", h ->
+                h.open(QQ, Q_START, 1, root(QQ, 1).add(node(QQ, 1, "跳过", true))));
+        check("QQ Music player is not startup", h ->
+                h.open(QQ, QQ + ".business.playernew.view.NewPlayerActivity", 1,
+                        root(QQ, 1).add(node(QQ, 1, "互动广告", false)).add(node(QQ, 1, "跳过 3", true))));
+        check("QQ Music badge in foreign window ignored", h ->
+                h.open(QQ, Q_START, 1, root(QQ, 1).add(node(QQ, 2, "互动广告", false))
+                        .add(node(QQ, 1, "跳过", true))));
+        check("QQ Music hidden badge ignored", h -> {
+            AccessibilityNodeInfo tag = node(QQ, 1, "互动广告", false);
+            tag.visible = false;
+            h.open(QQ, Q_START, 1, root(QQ, 1).add(tag).add(node(QQ, 1, "跳过", true)));
+        });
+        check("QQ Music rejects shared membership container", h -> {
+            AccessibilityNodeInfo group = node(QQ, 1, null, true)
+                    .add(node(QQ, 1, "跳过", false)).add(node(QQ, 1, "开通绿钻", false));
+            h.open(QQ, Q_START, 1, root(QQ, 1).add(node(QQ, 1, "互动广告", false)).add(group));
+        });
+        check("QQ Music badge alone cannot authorize lower corner", h ->
+                h.open(QQ, Q_START, 1, root(QQ, 1).add(node(QQ, 1, "互动广告", false))
+                        .add(node(QQ, 1, "跳过", true).box(840, 2252, 1008, 2336))));
+        check("QQ Music no stale marker after root replacement", h -> {
+            h.open(QQ, Q_START, 1, root(QQ, 1).add(node(QQ, 1, "互动广告", false)));
+            Handler.advance(260);
+            h.switchRoot(root(QQ, 1).add(node(QQ, 1, "跳过", true)));
+        });
+        check("Chaoxing expands once for a delayed, unindexed control", h -> {
+            AccessibilityNodeInfo page = h.cxPage(CX);
+            h.open(CX, CX_SPLASH, 1, page);
+            Handler.advance(180);
+            if ((h.service.getServiceInfo().flags & 2) == 0)
+                throw new AssertionError("layout expansion missing");
+            int expectedRefresh = android.os.Build.VERSION.SDK_INT >= 33 ? 1 : 0;
+            if (h.service.invalidations != expectedRefresh) throw new AssertionError("wrong refresh count");
+            h.expected = node(CX, 1, "跳过 4s", true).box(816, 2228, 1032, 2360);
+            h.expected.textIndexed = false;
+            page.add(h.expected);
+            Handler.advance(380);
+            if (attempts.size() != 1 || h.service.invalidations != expectedRefresh)
+                throw new AssertionError("delayed skip missed");
+        });
+        check("Chaoxing unindexed right bottom description only", h -> {
+            h.expected = node(CX, 1, null, true).box(816, 2228, 1032, 2360);
+            h.expected.textIndexed = false;
+            h.expected.desc = "跳过广告";
+            h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(h.expected));
+        });
+        check("Chaoxing nested lower right label + counter", h -> {
+            h.expected = node(CX, 1, null, true).box(816, 2228, 1032, 2360);
+            h.expected.id = CX + ":id/jump_view";
+            AccessibilityNodeInfo group = node(CX, 1, null, false).box(824, 2240, 1024, 2340);
+            group.add(node(CX, 1, "跳过", false).box(832, 2250, 940, 2330));
+            group.add(node(CX, 1, "4 秒", false).box(942, 2250, 1016, 2330));
+            h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(h.expected.add(group)));
+        });
+        check("Chaoxing merged labels must not click a sibling action", h -> {
+            AccessibilityNodeInfo area = h.cxArea(CX, "跳过", false);
+            area.add(node(CX, 1, "去支付", false).box(840, 2252, 1008, 2336));
+            h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(area));
+        });
+        check("Chaoxing nested conflicting target", h -> {
+            AccessibilityNodeInfo area = h.cxArea(CX, "跳过", false);
+            area.getChild(0).add(node(CX, 1, "登录", false).box(840, 2252, 1008, 2336));
+            h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(area));
+        });
+        check("Chaoxing standalone counter without id", h -> {
+            AccessibilityNodeInfo timer = node(CX, 1, "5s", true).box(816, 2228, 1032, 2360);
+            h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(timer));
+        });
+        check("Chaoxing no repeated expansion on empty page", h -> {
+            h.open(CX, CX_SPLASH, 1, h.cxPage(CX));
+            Handler.advance(5700);
+            if (h.service.invalidations != (android.os.Build.VERSION.SDK_INT >= 33 ? 1 : 0))
+                throw new AssertionError("wrong refresh count");
+            if (!SkipService.recentCheck().contains("未读到跳过文字或控件标识"))
+                throw new AssertionError("no distinction between missing and blocked");
+        });
+        check("Chaoxing expansion stops when user clicks", h -> {
+            AccessibilityNodeInfo page = h.cxPage(CX);
+            h.open(CX, CX_SPLASH, 1, page);
+            Handler.advance(180);
+            h.event(TYPE_VIEW_CLICKED, CX, "android.widget.Button", 1, null);
+            page.add(h.cxArea(CX, "跳过3s", false));
+        });
+        check("Chaoxing delayed promotion pager exact pair", h -> {
+            AccessibilityNodeInfo page = h.cxPage(CX), pager = root(CX, 1);
+            pager.id = CX + ":id/vp_promotion";
+            h.open(CX, CX_SPLASH, 1, page.add(pager));
+            Handler.advance(720);
+            h.event(TYPE_VIEW_SCROLLED, CX, "androidx.viewpager.widget.ViewPager", 1, pager);
+            page.add(h.cxArea(CX, "跳过3s", true));
+        });
+        check("Chaoxing promotion pager rejects generic button", h -> {
+            AccessibilityNodeInfo page = h.cxPage(CX), pager = root(CX, 1);
+            pager.id = CX + ":id/vp_promotion";
+            h.open(CX, CX_SPLASH, 1, page.add(pager));
+            Handler.advance(720);
+            h.event(TYPE_VIEW_SCROLLED, CX, "androidx.viewpager.widget.ViewPager", 1, pager);
+            page.add(node(CX, 1, "跳过3s", true).box(816, 2228, 1032, 2360));
+        });
+        check("Chaoxing unrelated pager always stops after initial animation", h -> {
+            AccessibilityNodeInfo page = h.cxPage(CX), pager = root(CX, 1);
+            pager.id = CX + ":id/other";
+            h.open(CX, CX_SPLASH, 1, page.add(pager));
+            Handler.advance(720);
+            h.event(TYPE_VIEW_SCROLLED, CX, "androidx.viewpager.widget.ViewPager", 1, pager);
+            page.add(h.cxArea(CX, "跳过3s", false));
+        });
+        check("Chaoxing compact 720x1600 promotion", h -> {
+            h.service.getResources().getDisplayMetrics().widthPixels = 720;
+            h.service.getResources().getDisplayMetrics().heightPixels = 1504;
+            h.service.getResources().getDisplayMetrics().density = 1.5f;
+            AccessibilityNodeInfo area = h.cxArea(CX, "跳过3s", true).box(588, 1510, 696, 1576);
+            area.getChild(0).box(600, 1522, 684, 1564);
+            h.open(CX, CX_SPLASH, 1, root(CX, 1).box(0, 0, 720, 1600).add(area));
+        });
+        check("API 37 ambiguous actions request layout once when supported", h -> {
+            boolean supported = android.os.Build.VERSION.SDK_INT >= 37;
+            AccessibilityNodeInfo area = h.cxArea(CX, "跳过3s", supported);
+            area.supportsLayout = area.missingClick = true;
+            h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(area));
+            Handler.advance(800);
+            if (area.layoutRequests != (supported ? 1 : 0)) throw new AssertionError("unexpected query count");
+        });
+        check("API 37 occluded control is not actionable", h -> {
+            AccessibilityNodeInfo target = node(LUNA, 1, "跳过4", true);
+            target.missingClick = target.supportsLayout = target.occluded = true;
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1).add(target));
+        });
+        check("API 37 no action when layout data is unavailable", h -> {
+            AccessibilityNodeInfo target = node(LUNA, 1, "跳过4", true);
+            target.missingClick = true;
+            h.open(LUNA, L_MAIN, 1, root(LUNA, 1).add(target));
+        });
         check("Chaoxing snapshot jump_view parent below app bounds", h ->
                 h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(h.cxArea(CX, "跳过3s", true))));
         check("Chaoxing countdown-only btn_jump", h ->
@@ -452,7 +768,7 @@ public final class Harness {
             h.open(CX, CX_SPLASH, 1, h.cxPage(CX).add(h.cxArea(CX, "确认支付", false)));
             Handler.advance(5800);
             String status = SkipService.recentCheck();
-            if (!status.startsWith("学习通") || !status.contains("未找到") || status.contains("已发送")
+            if (!status.startsWith("学习通") || !status.contains("未点击") || status.contains("已发送")
                     || status.contains("确认支付")) throw new AssertionError("wrong feedback for a blocked candidate");
         });
         System.out.println("JVM simulation: " + passed + " passed, " + failed + " failed");

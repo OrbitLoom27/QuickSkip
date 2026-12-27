@@ -8,6 +8,12 @@ public abstract class AccessibilityService {
     private AccessibilityServiceInfo info = new AccessibilityServiceInfo();
     private final Resources resources = new Resources();
     public AccessibilityNodeInfo foreground;
+    public int invalidations;
+    public boolean clearCachedSubtree(AccessibilityNodeInfo node) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || node != foreground) throw new AssertionError("wrong cache target");
+        invalidations++;
+        return true;
+    }
     public Resources getResources() { return resources; }
     public String getPackageName() { return "cn.local.quickskip"; }
     public AccessibilityServiceInfo getServiceInfo() { return info; }

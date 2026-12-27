@@ -20,6 +20,20 @@ public final class AccessibilityNodeInfo {
     private AccessibilityNodeInfo parent;
     public String text, desc, id, className = "android.widget.TextView";
     public boolean attached = true, visible = true, enabled = true, clickable, indexed = true, textIndexed = true;
+    public boolean missingClick, supportsLayout, occluded;
+    public int layoutRequests;
+    public List<String> getAvailableExtraData() {
+        return supportsLayout ? Collections.singletonList("android.view.accessibility.extra.DATA_REQUEST_LAYOUT_BASED_ACTIONS_KEY")
+                : Collections.emptyList();
+    }
+    public boolean refreshWithExtraData(String key, android.os.Bundle args) {
+        if (android.os.Build.VERSION.SDK_INT < 37 || !getAvailableExtraData().contains(key))
+            throw new AssertionError("unsupported layout query");
+        layoutRequests++;
+        missingClick = false;
+        if (occluded) clickable = false;
+        return attached;
+    }
     public AccessibilityNodeInfo(String pkg, int window, String text, boolean clickable) {
         this.window = window; this.pkg = pkg; this.text = text; this.clickable = clickable;
         box(755, 130, 1030, 244);
@@ -54,7 +68,7 @@ public final class AccessibilityNodeInfo {
     public AccessibilityNodeInfo getChild(int i) { return children.get(i); }
     public void getBoundsInScreen(Rect out) { out.set(bounds.left, bounds.top, bounds.right, bounds.bottom); }
     public List<AccessibilityAction> getActionList() {
-        return clickable ? Collections.singletonList(AccessibilityAction.ACTION_CLICK) : Collections.emptyList();
+        return clickable && !missingClick ? Collections.singletonList(AccessibilityAction.ACTION_CLICK) : Collections.emptyList();
     }
     public boolean performAction(int action) {
         if (action != ACTION_CLICK) throw new AssertionError("Unexpected action " + action);
