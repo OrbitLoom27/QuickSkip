@@ -33,6 +33,14 @@ public final class RulesTest {
         checked++;
     }
 
+    private static void known(boolean expected, String pkg, String screen, String id,
+                              String text, String desc, boolean topRight) {
+        if (Rules.knownButton(pkg, screen, id, text, desc, topRight) != expected) {
+            throw new AssertionError("Unexpected ID rule result " + pkg + "/" + id);
+        }
+        checked++;
+    }
+
     public static void main(String[] args) {
         labels(1, "跳过", "Skip");
         labels(2, "跳过广告", "跳过 5s", "3 秒 | 跳过", "Skip ad",
@@ -87,6 +95,26 @@ public final class RulesTest {
         region(false, -20, 0, 100, 100);
         region(false, 860, 100, 240, 120);
 
+        String luna = "com.byted.pangle:id/tt_splash_skip_btn";
+        String mint = "com.boohee.one:id/anythink_myoffer_splash_skip";
+        known(true, Rules.LUNA, Rules.LUNA_AD, luna, null, null, true);
+        known(true, Rules.LUNA, Rules.LUNA_MAIN, luna, "3s", null, true);
+        known(false, Rules.BOOHEE, Rules.LUNA_AD, luna, null, null, true);
+        known(false, Rules.LUNA, Rules.LUNA_AD, luna, "", "立即下载", true);
+        known(false, Rules.LUNA, Rules.LUNA_AD, luna, "", null, false);
+        known(false, Rules.LUNA, MAIN, luna, "", null, true);
+        known(true, Rules.BOOHEE, Rules.BOOHEE_SPLASH, mint, "5s | 跳过", "", true);
+        known(true, Rules.BOOHEE, Rules.BOOHEE_SPLASH, mint, "3秒", "", true);
+        known(false, Rules.BOOHEE, Rules.BOOHEE_SPLASH, mint, "确认支付", "", true);
+        known(false, Rules.BOOHEE, Rules.BOOHEE_SPLASH, mint, null, null, false);
+        known(false, Rules.BOOHEE, Rules.BOOHEE_SPLASH, "com.boohee.one:id/tv_ignore", "", "", true);
+        known(false, Rules.BOOHEE, Rules.BOOHEE_SPLASH, "com.boohee.one:id/img_close_push", "", "", true);
+        labels(2, "5s | 跳过", "跳过丨3秒");
+        labels(0, "| 跳过", "跳过安装");
+        region(true, 912, 144, 120, 120);
+        region(true, 843, 75, 207, 108);
+        region(true, 809, 104, 271, 154);
+        region(true, 842, 148, 205, 66);
         System.out.println("RulesTest: " + checked + " checks passed");
     }
 }
